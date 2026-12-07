@@ -1,0 +1,30 @@
+[package]
+name = "fs-lib-a11y"
+version = "0.0.1"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+authors = ["FreeSynergy <support@freesynergy.net>"]
+repository = "https://github.com/FreeSynergy-Net/fs-lib-a11y"
+rust-version = "1.89"
+description = "Read the structure (roles and structure names) of the window of one foreign program through its accessibility tree. Read only. Built with help from Claude (AI)."
+readme = "README.md"
+keywords = ["accessibility", "at-spi", "ui-tree"]
+categories = ["accessibility"]
+publish = ["freesynergy"]
+
+[workspace]
+
+[dependencies]
+# BEFORE LANDING: fs-kernel-registry is not on main of fs-kernel-interfaces yet; this pins the pushed branch head.
+fs-kernel-registry = { git = "https://github.com/FreeSynergy-Net/fs-kernel-interfaces", rev = "6268f5930cefd342641462d30dfce21e0fc4a8ec" }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# Wrapped, never changed. No `atspi` facade and no `atspi-connection` (ENTSCHEID (a)).
+atspi-common = "=0.14.0"
+atspi-proxies = "=0.14.0"
+futures-lite = "2"
+zbus = { version = "5", default-features = false, features = ["async-io"] }
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+# `p2p`: the test counterpart talks over a socket pair, no bus and no other process.
+zbus = { version = "5", default-features = false, features = ["async-io", "p2p"] }
