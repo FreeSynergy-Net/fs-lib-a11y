@@ -24,6 +24,10 @@
 //! ```
 
 #![forbid(unsafe_code)]
+#![cfg_attr(
+    not(target_os = "linux"),
+    allow(dead_code, reason = "no adapter on this platform yet")
+)]
 #![deny(
     clippy::disallowed_methods,
     clippy::disallowed_types,

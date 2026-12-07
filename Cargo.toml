@@ -16,7 +16,7 @@ publish = ["freesynergy"]
 
 [dependencies]
 # BEFORE LANDING: fs-kernel-registry is not on main of fs-kernel-interfaces yet; this pins the pushed branch head.
-fs-kernel-registry = { git = "https://github.com/FreeSynergy-Net/fs-kernel-interfaces", rev = "6268f5930cefd342641462d30dfce21e0fc4a8ec" }
+fs-kernel-registry = { git = "https://github.com/FreeSynergy-Net/fs-kernel-interfaces", rev = "6268f5930cefd342641462d30dfce21e0fc4a8ec", version = "0.5.4" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # Wrapped, never changed. No `atspi` facade and no `atspi-connection` (ENTSCHEID (a)).

@@ -7,7 +7,9 @@ use std::path::Path;
 #[test]
 fn no_input_crates_and_no_second_way_to_the_bus() {
     let lock = fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.lock"))
-        .expect("Cargo.lock");
+        .expect("Cargo.lock")
+        // A Windows checkout may end lines with CRLF; without this the ban list would pass silently there.
+        .replace("\r\n", "\n");
     for banned in [
         "atspi",
         "atspi-connection",
