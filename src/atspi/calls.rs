@@ -1,6 +1,6 @@
 //! Pattern: Facade - the only file that talks to the atspi proxies; every call that can leave this crate stands here.
 
-use atspi_common::{CoordType, Role, State};
+use atspi_common::{CoordType, State};
 use atspi_proxies::accessible::AccessibleProxy;
 use atspi_proxies::component::ComponentProxy;
 use zbus::proxy::CacheProperties;
@@ -41,25 +41,7 @@ async fn extents(connection: &zbus::Connection, id: &NodeId) -> Option<Rect> {
     })
 }
 
-/// AT-SPI role to our kind: the one place of the platform mapping.
-fn kind(role: Role) -> Kind {
-    match role {
-        Role::Application => Kind::Application,
-        Role::Frame | Role::Window => Kind::Window,
-        Role::MenuBar => Kind::MenuBar,
-        Role::Menu | Role::PopupMenu => Kind::Menu,
-        Role::MenuItem | Role::CheckMenuItem | Role::RadioMenuItem | Role::TearoffMenuItem => {
-            Kind::MenuItem
-        }
-        Role::Button | Role::ToggleButton => Kind::Button,
-        Role::ToolBar => Kind::ToolBar,
-        Role::Dialog | Role::Alert | Role::FileChooser => Kind::Dialog,
-        Role::PasswordText => Kind::Password,
-        _ => Kind::Content,
-    }
-}
-
-/// Role first; everything else depends on it.
+/// Role first; what else is asked for says the token's policy and nothing else.
 pub(super) async fn describe<'id>(
     connection: &zbus::Connection,
     read: &Read<'id>,
@@ -72,6 +54,8 @@ pub(super) async fn describe<'id>(
         name: None,
         expanded: None,
         bounds: None,
+        // An unreadable role may be a password field: nothing below it either.
+        descend: false,
         sid: read.sid(),
         mark: read.mark(),
     };
@@ -82,12 +66,14 @@ pub(super) async fn describe<'id>(
     let Ok(role) = proxy.get_role().await else {
         return node;
     };
-    node.kind = kind(role);
     node.role = role.name();
-    if node.kind.is_structure() {
+    let wanted = read.policy().rule(node.role);
+    node.kind = wanted.kind;
+    node.descend = wanted.children;
+    if wanted.name {
         node.name = proxy.name().await.ok().as_deref().and_then(clean);
     }
-    if node.kind.can_fold() {
+    if wanted.state {
         node.expanded = proxy
             .get_state()
             .await

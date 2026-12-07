@@ -2,16 +2,19 @@
 
 use std::collections::HashSet;
 use std::fmt::Write as _;
+use std::time::{Duration, Instant};
 
-use crate::{Error, Kind, NodeId, Read, UiNode, UiTree};
+use crate::{Error, NodeId, UiConn, UiNode};
 
 /// Pattern: Value object - how far a walk goes. A foreign program must not be able to keep us busy forever.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Limits {
     /// Deepest level below the application.
     pub depth: usize,
-    /// Most nodes in total.
+    /// Most nodes in total; nothing beyond them is described.
     pub nodes: usize,
+    /// Longest time. Checked between nodes, so a walk can overrun by the calls of one node.
+    pub deadline: Duration,
 }
 
 impl Default for Limits {
@@ -19,6 +22,7 @@ impl Default for Limits {
         Self {
             depth: 40,
             nodes: 5000,
+            deadline: Duration::from_secs(60),
         }
     }
 }
@@ -65,53 +69,66 @@ fn line(branch: &Branch<'_>, depth: usize, out: &mut String) {
 }
 
 struct Walk<'a, 'id> {
-    tree: &'a dyn UiTree,
-    read: &'a Read<'id>,
+    ui: &'a dyn UiConn<'id>,
     limits: Limits,
+    started: Instant,
+    /// Nodes described, repeated ones included: they cost the same.
+    asked: usize,
     seen: HashSet<NodeId>,
     incomplete: bool,
 }
 
 impl<'id> Walk<'_, 'id> {
+    fn late(&self) -> bool {
+        self.started.elapsed() >= self.limits.deadline
+    }
+
     fn branch(&mut self, node: UiNode<'id>, depth: usize) -> Branch<'id> {
         let mut children = Vec::new();
-        if node.kind() != Kind::Password {
-            match self.tree.children(self.read, &node) {
-                Ok(found) => {
-                    for child in found {
-                        let full =
-                            depth >= self.limits.depth || self.seen.len() >= self.limits.nodes;
-                        if full {
-                            self.incomplete = true;
-                            break;
-                        }
-                        // A node that was already visited is a loop of the foreign tree.
-                        if self.seen.insert(child.id().clone()) {
-                            children.push(self.branch(child, depth + 1));
+        if node.descend {
+            if self.late() {
+                self.incomplete = true;
+            } else {
+                let ui = self.ui;
+                match ui.children(&node) {
+                    Ok(mut found) => {
+                        // The limits come before the next child is described.
+                        while found.len() > 0 {
+                            let full = depth >= self.limits.depth
+                                || self.asked >= self.limits.nodes
+                                || self.late();
+                            if full {
+                                self.incomplete = true;
+                                break;
+                            }
+                            let Some(child) = found.next() else { break };
+                            self.asked += 1;
+                            // A node that was already visited is a loop of the foreign tree.
+                            if self.seen.insert(child.id().clone()) {
+                                children.push(self.branch(child, depth + 1));
+                            }
                         }
                     }
+                    Err(_) => self.incomplete = true,
                 }
-                Err(_) => self.incomplete = true,
             }
         }
         Branch { node, children }
     }
 }
 
-/// Read the whole tree of the token's program.
+/// Read the whole tree of the handle's program.
 ///
 /// # Errors
 /// [`Error`] when the application itself cannot be read.
-pub fn walk<'id>(
-    tree: &dyn UiTree,
-    read: &Read<'id>,
-    limits: Limits,
-) -> Result<Snapshot<'id>, Error> {
-    let app = tree.app(read)?;
+pub fn walk<'id>(ui: &dyn UiConn<'id>, limits: Limits) -> Result<Snapshot<'id>, Error> {
+    let started = Instant::now();
+    let app = ui.app()?;
     let mut walk = Walk {
-        tree,
-        read,
+        ui,
         limits,
+        started,
+        asked: 1,
         seen: HashSet::from([app.id().clone()]),
         incomplete: false,
     };
@@ -122,3 +139,6 @@ pub fn walk<'id>(
         incomplete: walk.incomplete,
     })
 }
+
+#[cfg(test)]
+mod tests;

@@ -5,7 +5,7 @@ use crate::session::Mark;
 /// Longest structure name that is kept; the foreign program chooses the text.
 const NAME_MAX: usize = 120;
 
-/// What a node is, as far as the rules care. Closed set; the platform's own role word is [`UiNode::role`].
+/// What a node is, as far as the rules care. What is read of it says the profile's data. Closed set; the platform's own role word is [`UiNode::role`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Kind {
@@ -27,30 +27,8 @@ pub enum Kind {
     Dialog,
     /// A password field: no name, no state, no children; only its place, so a picture can be blackened.
     Password,
-    /// Everything else: its name is never asked for.
+    /// Everything else: its name is asked for only if the profile has a row for its role.
     Content,
-}
-
-impl Kind {
-    /// Whether the name of such a node is structure. The ONE place that decides it.
-    #[must_use]
-    pub fn is_structure(self) -> bool {
-        matches!(
-            self,
-            Self::MenuBar
-                | Self::Menu
-                | Self::MenuItem
-                | Self::Button
-                | Self::ToolBar
-                | Self::Dialog
-        )
-    }
-
-    /// Whether the node can be folded open (its state is read).
-    #[must_use]
-    pub fn can_fold(self) -> bool {
-        matches!(self, Self::Menu | Self::MenuItem | Self::Button)
-    }
 }
 
 /// Pattern: Value object - a place relative to the window.
@@ -82,6 +60,8 @@ pub struct UiNode<'id> {
     pub(crate) name: Option<String>,
     pub(crate) expanded: Option<bool>,
     pub(crate) bounds: Option<Rect>,
+    /// Whether its children may be asked for (the policy's word).
+    pub(crate) descend: bool,
     pub(crate) sid: u64,
     pub(crate) mark: Mark<'id>,
 }
@@ -105,7 +85,7 @@ impl UiNode<'_> {
         self.role
     }
 
-    /// The structure name; `None` for content, passwords, windows and the application.
+    /// The name, where the profile reads one; never for passwords, windows and the application.
     #[must_use]
     pub fn name(&self) -> Option<&str> {
         self.name.as_deref()

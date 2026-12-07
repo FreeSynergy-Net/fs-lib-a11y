@@ -7,7 +7,7 @@
 
 use std::process::{Command, ExitCode};
 
-use fs_lib_a11y::{Limits, Target, backends, walk, with_session};
+use fs_lib_a11y::{Limits, Profile, Target, backends, walk, with_session};
 
 fn sealed() -> bool {
     let read = |path: &str| std::fs::read_to_string(path).unwrap_or_default();
@@ -58,7 +58,11 @@ fn run() -> Result<(), String> {
     let all = backends().map_err(|e| e.to_string())?;
     let tree = all.iter().next().ok_or("no adapter on this platform")?;
     with_session(target, |session| {
-        let snapshot = walk(tree, &session.read(), Limits::default()).map_err(|e| e.to_string())?;
+        let token = Profile::session()
+            .read(&session)
+            .ok_or("the profile does not list reading")?;
+        let ui = tree.open(&token).map_err(|e| e.to_string())?;
+        let snapshot = walk(ui.as_ref(), Limits::default()).map_err(|e| e.to_string())?;
         print!("{}", snapshot.render());
         println!(
             "# adapter={} nodes={} incomplete={}",

@@ -1,10 +1,11 @@
-//! Pattern: Capability object - a session is bound to one program (bus address + process id); its token [`Read`] is the
-//! proof every read needs. The session mark is invariant and generative, so tokens and nodes of two sessions never mix.
+//! Pattern: Capability object - a session is bound to one program (bus address + process id); its token [`Read`], issued by
+//! a [`crate::Profile`], is the proof every read needs. The session mark is invariant and generative, so tokens and nodes of two sessions never mix.
 
 use std::marker::PhantomData;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::Error;
+use crate::profile::NamePolicy;
 
 /// Invariant in `'id`: a covariant mark would let the token of one session pass for another one.
 pub(crate) type Mark<'id> = PhantomData<fn(&'id ()) -> &'id ()>;
@@ -54,13 +55,13 @@ pub struct Session<'id> {
 }
 
 impl<'id> Session<'id> {
-    /// The read token of this session. WHETHER a program may be read is decided by the caller before the session starts.
-    #[must_use]
-    pub fn read(&self) -> Read<'id> {
+    /// Only [`crate::Profile`] calls this: there is no way to a token past a profile.
+    pub(crate) fn token(&self, policy: NamePolicy) -> Read<'id> {
         Read {
             target: self.target.clone(),
             sid: self.sid,
             mark: self.mark,
+            policy,
         }
     }
 }
@@ -71,6 +72,7 @@ pub struct Read<'id> {
     target: Target,
     sid: u64,
     mark: Mark<'id>,
+    policy: NamePolicy,
 }
 
 impl<'id> Read<'id> {
@@ -86,6 +88,20 @@ impl<'id> Read<'id> {
 
     pub(crate) fn mark(&self) -> Mark<'id> {
         self.mark
+    }
+
+    pub(crate) fn policy(&self) -> NamePolicy {
+        self.policy
+    }
+
+    /// A copy for the handle of an adapter; not public, a token is not handed on.
+    pub(crate) fn held(&self) -> Self {
+        Self {
+            target: self.target.clone(),
+            sid: self.sid,
+            mark: self.mark,
+            policy: self.policy,
+        }
     }
 }
 
