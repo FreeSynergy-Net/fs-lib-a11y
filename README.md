@@ -1,7 +1,7 @@
 # fs-lib-a11y
 
 Read the structure of the window of **one** foreign program through its accessibility tree: roles, and names only where a
-name is structure (menu bar, menu, menu entry, button, tool bar, dialog). German: [README.de.md](README.de.md).
+name is structure (menu bar, menu, menu entry, button, tool bar, dialog).
 
 Pattern: Strategy (trait `UiTree`, one object per platform in the registry of `fs-kernel-registry`) + Capability object
 (token `Read`).
