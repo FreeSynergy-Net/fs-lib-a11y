@@ -20,3 +20,8 @@ Open items for this repo. Done = tick the line in the same commit that does the 
 - [ ] 21.12. Windows UI Automation adapter · Card; no Windows accessibility adapter yet
 - [ ] 21.12. Work packages E2 and E3 (walk and picture) · not started at the A-0 check; the walk is work package A-4
 - [ ] 21.12. Lib for accessibility pin to the registry version · The accessibility lib pins a git version of the registry crate from an unmerged branch; replace it with the registry version before landing.
+- [ ] 21.12. Replace the address-of-real-session string check with a capability · a string check cannot tell the sandbox from the real session; use the sealed-run capability
+- [ ] 21.12. Escape key to leave dialogs · the accessibility interface has no Escape and a general keyboard injector stays banned; if wanted, a separate dismiss object only in the sealed profile (decision needed)
+- [ ] 21.12. GTK4 menus need a rule for toggle buttons · GTK4 menus show as toggle buttons under a button of the same name, so the rule "never a button" would forbid every GTK4 menu; settle it as profile data (decision needed)
+- [ ] 21.12. Own deny-list file before release · the library uses the central deny file; add an own file with advisories and wrapper bans
+- [ ] 21.12. Tests still missing before A-4 · API snapshot, method list generated from rustdoc, token issuance test and the wrong-session test
